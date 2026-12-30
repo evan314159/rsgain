@@ -457,8 +457,16 @@ ScanReturn ScanJob::Track::scan(const Config &config, std::mutex *m)
         // which would otherwise be measured as loudness and peak. Halving the rate
         // to 96 kHz or below (88.2 kHz for the 44.1 kHz family) filters it out
         output_rate = dp.codec_ctx->sample_rate;
-        if (dp.codec->id == AV_CODEC_ID_DSD_LSBF || dp.codec->id == AV_CODEC_ID_DSD_MSBF
-            || dp.codec->id == AV_CODEC_ID_DSD_LSBF_PLANAR || dp.codec->id == AV_CODEC_ID_DSD_MSBF_PLANAR) {
+        const bool is_dsd = dp.codec->id == AV_CODEC_ID_DSD_LSBF
+            || dp.codec->id == AV_CODEC_ID_DSD_MSBF
+            || dp.codec->id == AV_CODEC_ID_DSD_LSBF_PLANAR
+            || dp.codec->id == AV_CODEC_ID_DSD_MSBF_PLANAR
+            // FFmpeg decodes DSD WavPack to float with 8 bit raw samples
+            // (8 bit PCM WavPack decodes to S16P, float WavPack has 32 bit raw samples).
+            || (dp.codec->id == AV_CODEC_ID_WAVPACK
+                && dp.codec_ctx->sample_fmt == AV_SAMPLE_FMT_FLTP
+                && dp.codec_ctx->bits_per_raw_sample == 8);
+        if (is_dsd) {
             while (output_rate > 96000)
                 output_rate /= 2;
         }
